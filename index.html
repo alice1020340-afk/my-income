@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的課酬收入追蹤</title>
+    <style>
+        :root { --primary: #3498db; --secondary: #2ecc71; --danger: #e74c3c; --bg: #f5f6fa; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); margin: 0; padding: 20px; display: flex; justify-content: center; }
+        .container { width: 100%; max-width: 600px; background: white; padding: 20px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); }
+        h2 { text-align: center; color: #2c3e50; margin-bottom: 25px; }
+        .card { background: #fff; border: 1px solid #eee; border-radius: 10px; padding: 15px; margin-bottom: 15px; position: relative; }
+        .input-group { margin-bottom: 15px; }
+        label { display: block; font-size: 0.9em; color: #7f8c8d; margin-bottom: 5px; }
+        input { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 8px; box-sizing: border-box; font-size: 16px; }
+        .student-row { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+        .btn { border: none; padding: 10px; border-radius: 8px; cursor: pointer; font-weight: bold; width: 100%; margin-top: 10px; }
+        .btn-add { background: var(--secondary); color: white; }
+        .btn-del { background: var(--danger); color: white; padding: 5px; font-size: 12px; width: auto; position: absolute; top: 10px; right: 10px; }
+        .summary-box { background: #2c3e50; color: white; padding: 20px; border-radius: 12px; margin-top: 20px; }
+        .summary-item { display: flex; justify-content: space-between; margin-bottom: 10px; }
+        .highlight { color: #f1c40f; font-size: 1.2em; font-weight: bold; }
+        .gap-text { color: #ff7675; }
+        .success-text { color: #55efc4; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>💰 收入達標追蹤</h2>
+    
+    <div class="input-group">
+        <label>🎯 每月最低目標收入</label>
+        <input type="number" id="targetIncome" placeholder="例如: 40000" oninput="saveAndCalc()">
+    </div>
+
+    <div id="studentList">
+        </div>
+
+    <button class="btn btn-add" onclick="addStudent()">+ 新增學生/課程</button>
+
+    <div class="summary-box">
+        <div class="summary-item">
+            <span>目前總收入</span>
+            <span id="currentTotal" class="highlight">$0</span>
+        </div>
+        <div class="summary-item" id="gapContainer">
+            <span>尚差額度</span>
+            <span id="gapAmount" class="gap-text">$0</span>
+        </div>
+        <div style="font-size: 0.85em; opacity: 0.8; border-top: 1px solid #555; pt: 10px; margin-top: 10px;">
+            💡 建議還需增加：<span id="neededStudents">0</span> 位學生 (以週薪計)
+        </div>
+    </div>
+</div>
+
+<script>
+    let data = {
+        target: 40000,
+        students: [{ name: '學生 A', price: 1000, count: 4 }]
+    };
+
+    // 載入儲存的資料
+    function loadData() {
+        const saved = localStorage.getItem('tutor_income_data');
+        if (saved) {
+            data = JSON.parse(saved);
+            document.getElementById('targetIncome').value = data.target;
+        }
+        render();
+    }
+
+    function render() {
+        const list = document.getElementById('studentList');
+        list.innerHTML = '';
+        data.students.forEach((s, index) => {
+            list.innerHTML += `
+                <div class="card">
+                    <button class="btn-del" onclick="removeStudent(${index})">刪除</button>
+                    <div class="input-group"><label>課程名稱</label><input type="text" value="${s.name}" oninput="updateStudent(${index}, 'name', this.value)"></div>
+                    <div class="student-row">
+                        <div><label>單堂金額</label><input type="number" value="${s.price}" oninput="updateStudent(${index}, 'price', this.value)"></div>
+                        <div><label>月堂數</label><input type="number" value="${s.count}" oninput="updateStudent(${index}, 'count', this.value)"></div>
+                        <div><label>小計</label><div style="padding-top:10px; font-weight:bold;">$${s.price * s.count}</div></div>
+                    </div>
+                </div>`;
+        });
+        calculate();
+    }
+
+    function addStudent() {
+        data.students.push({ name: '', price: 1000, count: 4 });
+        saveAndCalc();
+        render();
+    }
+
+    function removeStudent(index) {
+        data.students.splice(index, 1);
+        saveAndCalc();
+        render();
+    }
+
+    function updateStudent(index, field, value) {
+        data.students[index][field] = field === 'name' ? value : parseFloat(value) || 0;
+        saveAndCalc();
+    }
+
+    function saveAndCalc() {
+        data.target = parseFloat(document.getElementById('targetIncome').value) || 0;
+        localStorage.setItem('tutor_income_data', JSON.stringify(data));
+        calculate();
+    }
+
+    function calculate() {
+        let total = data.students.reduce((sum, s) => sum + (s.price * s.count), 0);
+        document.getElementById('currentTotal').innerText = '$' + total.toLocaleString();
+        
+        let gap = data.target - total;
+        const gapAmt = document.getElementById('gapAmount');
+        const gapContainer = document.getElementById('gapContainer');
+
+        if (gap <= 0) {
+            gapContainer.innerHTML = '<span>目標達成！</span><span class="success-text">🎉 DONE</span>';
+            document.getElementById('neededStudents').innerText = '0';
+        } else {
+            gapContainer.innerHTML = `<span>尚差額度</span><span id="gapAmount" class="gap-text">$${gap.toLocaleString()}</span>`;
+            // 計算還需幾人 (以平均單價計)
+            let avg = data.students.length > 0 ? data.students[0].price : 1000;
+            document.getElementById('neededStudents').innerText = Math.ceil(gap / (avg * 4));
+        }
+    }
+
+    window.onload = loadData;
+</script>
+</body>
+</html>
